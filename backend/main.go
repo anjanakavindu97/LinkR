@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -13,12 +14,17 @@ import (
 	"github.com/gin-gonic/gin"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
+	"github.com/joho/godotenv"
 
 	"linkr-backend/internal/api"
 	"linkr-backend/internal/store"
 )
 
 func main() {
+	if err := godotenv.Load(); err != nil {
+		log.Println("no .env file found, using environment variables")
+	}
+
 	cfg := loadConfig()
 
 	db, err := sqlx.Connect("pgx", cfg.DatabaseURL)
@@ -78,15 +84,21 @@ func main() {
 func loadConfig() config {
 	listenAddr := getEnv("LISTEN_ADDR", ":8080")
 	databaseURL := os.Getenv("DATABASE_URL")
-	if databaseURL == "" {
-		databaseURL = "postgres://postgres:12345@localhost:5432/linkr?sslmode=disable"
-	}
+	// if databaseURL == "" {
+	// 	databaseURL = "postgres://username:password@hostName:port/DatabaseName?sslmode=disable"
+	// }
 	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		jwtSecret = "dev-secret"
-	}
+	// if jwtSecret == "" {
+	// 	jwtSecret = "your-secret"
+	// }
 	serverHost := getEnv("SERVER_HOST", "http://localhost:8080")
-	queueSize := 1024
+
+	queueSizeStr := getEnv("CLICK_QUEUE_SIZE", "1024")
+	queueSize, err := strconv.Atoi(queueSizeStr)
+	if err != nil {
+		log.Fatalf("invalid CLICK_QUEUE_SIZE: %v", err)
+	}
+
 	return config{
 		ListenAddr:     listenAddr,
 		DatabaseURL:    databaseURL,
