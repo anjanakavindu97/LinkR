@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import { clearAuthToken, getAuthToken } from '../../../lib/auth';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip, Legend } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 
@@ -25,21 +26,34 @@ export default function StatsPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     if (!code) return;
-    const token = localStorage.getItem('linkr_token');
+    const token = getAuthToken();
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
     fetch(`http://localhost:8080/api/links/${code}/stats`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => {
-        if (!res.ok) throw new Error('Failed to load stats');
+        if (!res.ok) {
+          if (res.status === 401) {
+            clearAuthToken();
+            router.replace('/login');
+            return Promise.reject(new Error('Session expired. Please sign in again.'));
+          }
+          throw new Error('Failed to load stats');
+        }
         return res.json();
       })
       .then((data) => setStats(data))
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [code]);
+  }, [code, router]);
 
   if (loading) return <p className="p-6 text-slate-300">Loading stats...</p>;
   if (error) return <p className="p-6 text-rose-400">{error}</p>;

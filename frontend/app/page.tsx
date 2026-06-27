@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { clearAuthToken, getAuthToken } from '../lib/auth';
 
 interface LinkItem {
   code: string;
@@ -13,20 +15,33 @@ export default function Home() {
   const [links, setLinks] = useState<LinkItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
-    const token = localStorage.getItem('linkr_token');
+    const token = getAuthToken();
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
     fetch('http://localhost:8080/api/links', {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => {
-        if (!res.ok) throw new Error('Unable to load links');
+        if (!res.ok) {
+          if (res.status === 401) {
+            clearAuthToken();
+            router.replace('/login');
+            return Promise.reject(new Error('Session expired. Please sign in again.'));
+          }
+          throw new Error('Unable to load links');
+        }
         return res.json();
       })
       .then((data) => setLinks(data.links))
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, []);
+  }, [router]);
 
   return (
     <main className="min-h-screen px-4 py-10 sm:px-6 lg:px-8">

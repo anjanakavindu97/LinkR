@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { clearAuthToken, getAuthToken } from '../../lib/auth';
 
 export default function CreatePage() {
   const [targetUrl, setTargetUrl] = useState('');
@@ -10,6 +11,12 @@ export default function CreatePage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    if (!getAuthToken()) {
+      router.replace('/login');
+    }
+  }, [router]);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -20,7 +27,7 @@ export default function CreatePage() {
       return;
     }
     setLoading(true);
-    const token = localStorage.getItem('linkr_token');
+    const token = getAuthToken();
     try {
       const res = await fetch('http://localhost:8080/api/links', {
         method: 'POST',
@@ -32,6 +39,10 @@ export default function CreatePage() {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 401) {
+          clearAuthToken();
+          router.replace('/login');
+        }
         throw new Error(data.error || 'Failed to create link');
       }
       setSuccess(`Created ${data.short_url}`);
